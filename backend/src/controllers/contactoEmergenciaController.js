@@ -11,6 +11,11 @@ const REGLAS_CONTACTO = {
     relacion: { tipo: 'texto', max: 100, etiqueta: 'relación' }
 };
 
+// Cualquier cambio en los contactos cuenta como actualización de la ficha («Actualizada el …»).
+function fichaTocada(tx, integranteId) {
+    return tx.integrante.update({ where: { id: integranteId }, data: { fichaActualizadaEn: new Date() } });
+}
+
 // POST /api/familia/integrantes/:id/contactos-emergencia
 async function crearContacto(req, res) {
     const usuarioId    = req.usuario.id;
@@ -32,14 +37,21 @@ async function crearContacto(req, res) {
             return res.status(404).json({ codigo: 404, estado: 'error', datos: 'Integrante no encontrado.' });
         }
 
-        const nuevo = await prisma.contactoEmergencia.create({
-            data: {
-                integranteId,
-                nombre:   nombre.trim(),
-                telefono: telefono.trim(),
-                relacion: relacion || null
-            },
-            select: { id: true, nombre: true, telefono: true, relacion: true }
+        const nuevo = await prisma.$transaction(async (tx) => {
+            // El primero que se carga queda como principal.
+            const hayPrincipal = await tx.contactoEmergencia.count({ where: { integranteId, principal: true } });
+            const creado = await tx.contactoEmergencia.create({
+                data: {
+                    integranteId,
+                    nombre:   nombre.trim(),
+                    telefono: telefono.trim(),
+                    relacion: relacion || null,
+                    principal: hayPrincipal === 0
+                },
+                select: { id: true, nombre: true, telefono: true, relacion: true, principal: true }
+            });
+            await fichaTocada(tx, integranteId);
+            return creado;
         });
 
         return res.status(201).json({ codigo: 201, estado: 'ok', datos: nuevo });
@@ -60,10 +72,11 @@ async function listarContactos(req, res) {
             return res.status(404).json({ codigo: 404, estado: 'error', datos: 'Integrante no encontrado.' });
         }
 
+        // El principal primero; después, en el orden en que se cargaron (prioridad 2, 3…).
         const contactos = await prisma.contactoEmergencia.findMany({
             where: { integranteId },
-            orderBy: { id: 'asc' },
-            select: { id: true, nombre: true, telefono: true, relacion: true }
+            orderBy: [{ principal: 'desc' }, { id: 'asc' }],
+            select: { id: true, nombre: true, telefono: true, relacion: true, principal: true }
         });
 
         return res.status(200).json({ codigo: 200, estado: 'ok', datos: contactos });
@@ -84,7 +97,12 @@ async function editarContacto(req, res) {
         return res.status(400).json({ codigo: 400, estado: 'error', datos: errorCampos });
     }
 
-    if (!nombre || !nombre.trim() || !telefono || !telefono.trim()) {
+    // { principal: true } solo (sin nombre ni teléfono) = «Hacer principal».
+    const soloPrincipal = req.body.principal === true && nombre === undefined && telefono === undefined;
+    if ('principal' in req.body && req.body.principal !== true) {
+        return res.status(400).json({ codigo: 400, estado: 'error', datos: 'Para cambiar el principal, marcá otro contacto como principal.' });
+    }
+    if (!soloPrincipal && (!nombre || !nombre.trim() || !telefono || !telefono.trim())) {
         return res.status(400).json({ codigo: 400, estado: 'error', datos: 'nombre y telefono son obligatorios.' });
     }
 
@@ -102,12 +120,18 @@ async function editarContacto(req, res) {
             return res.status(404).json({ codigo: 404, estado: 'error', datos: 'Contacto no encontrado.' });
         }
 
-        await prisma.contactoEmergencia.update({
-            where: { id },
-            data: { nombre: nombre.trim(), telefono: telefono.trim(), relacion: relacion || null }
+        const data = soloPrincipal ? {} : { nombre: nombre.trim(), telefono: telefono.trim(), relacion: relacion || null };
+        await prisma.$transaction(async (tx) => {
+            if (req.body.principal === true) {
+                // Uno solo por integrante: se desmarca el anterior.
+                await tx.contactoEmergencia.updateMany({ where: { integranteId: contacto.integranteId }, data: { principal: false } });
+                data.principal = true;
+            }
+            await tx.contactoEmergencia.update({ where: { id }, data });
+            await fichaTocada(tx, contacto.integranteId);
         });
 
-        return res.status(200).json({ codigo: 200, estado: 'ok', datos: { id, nombre: nombre.trim(), telefono: telefono.trim(), relacion: relacion || null } });
+        return res.status(200).json({ codigo: 200, estado: 'ok', datos: { id, ...data } });
     } catch (err) {
         console.error('editarContacto=', err.message);
         return res.status(500).json({ codigo: 500, estado: 'error', datos: 'Error interno del servidor.' });
@@ -133,7 +157,15 @@ async function eliminarContacto(req, res) {
             return res.status(404).json({ codigo: 404, estado: 'error', datos: 'Contacto no encontrado.' });
         }
 
-        await prisma.contactoEmergencia.delete({ where: { id } });
+        await prisma.$transaction(async (tx) => {
+            const borrado = await tx.contactoEmergencia.delete({ where: { id }, select: { principal: true } });
+            // Si se borró el principal, pasa a serlo el más antiguo que queda.
+            if (borrado.principal) {
+                const siguiente = await tx.contactoEmergencia.findFirst({ where: { integranteId: contacto.integranteId }, orderBy: { id: 'asc' }, select: { id: true } });
+                if (siguiente) await tx.contactoEmergencia.update({ where: { id: siguiente.id }, data: { principal: true } });
+            }
+            await fichaTocada(tx, contacto.integranteId);
+        });
         return res.status(200).json({ codigo: 200, estado: 'ok', datos: { id } });
     } catch (err) {
         console.error('eliminarContacto=', err.message);

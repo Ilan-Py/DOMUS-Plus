@@ -123,8 +123,29 @@ function normalizarAlergias(valor) {
 const REGLAS_EMERGENCIA = {
     alergias:         { tipo: 'texto', max: 2000 },
     tipo_sangre:      { tipo: 'enum', valores: GRUPOS_SANGUINEOS, etiqueta: 'tipo de sangre' },
-    notas_emergencia: { tipo: 'texto', max: 2000, etiqueta: 'notas de emergencia' }
+    notas_emergencia: { tipo: 'texto', max: 2000, etiqueta: 'notas de emergencia' },
+    condiciones:      { tipo: 'texto', max: 2000, etiqueta: 'condiciones crónicas' },
+    dispositivos:     { tipo: 'texto', max: 1000 },
+    obra_social:      { tipo: 'texto', max: 100, etiqueta: 'obra social o prepaga' },
+    numero_afiliado:  { tipo: 'texto', max: 50, etiqueta: 'número de afiliado' },
+    medico_cabecera:  { tipo: 'texto', max: 150, etiqueta: 'médico de cabecera' },
+    medico_telefono:  { tipo: 'telefono', max: 30, etiqueta: 'teléfono del médico' }
 };
+
+// Lista separada por comas (condiciones, dispositivos): sin vacíos ni repetidos, primera letra en mayúscula.
+function normalizarLista(valor) {
+    if (valor === null || valor === '') return null;
+    const partes = Array.isArray(valor) ? valor : String(valor).split(/[,;\n]/);
+    const vistos = new Set();
+    const lista = [];
+    for (const p of partes) {
+        const limpia = String(p).trim().replace(/\s+/g, ' ');
+        if (!limpia || vistos.has(sinTildes(limpia))) continue;
+        vistos.add(sinTildes(limpia));
+        lista.push(limpia.charAt(0).toUpperCase() + limpia.slice(1));
+    }
+    return lista.length ? lista.join(', ') : null;
+}
 // MEJ-001: especie de la mascota — una de la lista, o "Otro" escribiendo cuál
 // (se guarda lo escrito, ej. "Conejo", no la palabra "Otro").
 const ESPECIES = ['Perro', 'Gato', 'Ave'];
@@ -654,20 +675,44 @@ async function editarEmergenciaIntegrante(req, res) {
             return res.status(404).json({ codigo: 404, estado: 'error', datos: 'Debe crear un grupo familiar primero.' });
         }
 
+        const data = {
+            alergias:        alergias        || null,
+            tipoSangre:      tipo_sangre     || null,
+            notasEmergencia: notas_emergencia || null,
+            fichaActualizadaEn: new Date()
+        };
+        // Campos nuevos de la ficha: sólo se tocan si vienen (la app vieja manda únicamente los tres de arriba).
+        const b = req.body;
+        if ('alergias_graves' in b) {
+            // Sólo pueden ser graves alergias que estén cargadas.
+            const cargadas = new Set((alergias || '').split(',').map((a) => sinTildes(a.trim())));
+            const graves = normalizarLista(b.alergias_graves);
+            data.alergiasGraves = graves
+                ? graves.split(', ').filter((a) => cargadas.has(sinTildes(a))).join(', ') || null
+                : null;
+        }
+        if ('condiciones' in b) data.condiciones = normalizarLista(b.condiciones);
+        if ('dispositivos' in b) data.dispositivos = normalizarLista(b.dispositivos);
+        for (const [campo, columna] of [['obra_social', 'obraSocial'], ['numero_afiliado', 'numeroAfiliado'], ['medico_cabecera', 'medicoCabecera'], ['medico_telefono', 'medicoTelefono']]) {
+            if (campo in b) data[columna] = typeof b[campo] === 'string' && b[campo].trim() ? b[campo].trim() : null;
+        }
+        if ('donante' in b) {
+            if (![true, false, null].includes(b.donante)) {
+                return res.status(400).json({ codigo: 400, estado: 'error', datos: 'El campo donante debe ser sí, no o sin dato.' });
+            }
+            data.donante = b.donante;
+        }
+
         const resultado = await prisma.integrante.updateMany({
             where: { id: integranteId, grupoId },
-            data: {
-                alergias:        alergias        || null,
-                tipoSangre:      tipo_sangre     || null,
-                notasEmergencia: notas_emergencia || null
-            }
+            data
         });
         if (resultado.count === 0) {
             return res.status(404).json({ codigo: 404, estado: 'error', datos: 'Integrante no encontrado.' });
         }
         return res.status(200).json({
             codigo: 200, estado: 'ok',
-            datos: { id: integranteId, alergias: alergias || null, tipo_sangre: tipo_sangre || null, notas_emergencia: notas_emergencia || null }
+            datos: { id: integranteId, ...data }
         });
 
     } catch (err) {

@@ -148,6 +148,18 @@ model Integrante {
   alergias         String?         @db.Text
   tipoSangre       String?         @map("tipo_sangre") @db.VarChar(10)
   notasEmergencia  String?         @map("notas_emergencia") @db.Text
+  // Ficha de emergencia completa (lo que un médico pregunta sí o sí). Las listas van separadas por coma, igual que
+  // `alergias`. `alergias_graves` = cuáles de las alergias son graves (anafilaxia): un subconjunto de `alergias`.
+  alergiasGraves   String?         @map("alergias_graves") @db.Text
+  condiciones      String?         @db.Text           // diabetes, hipertensión, epilepsia…
+  dispositivos     String?         @db.Text           // marcapasos, prótesis, audífono…
+  obraSocial       String?         @map("obra_social") @db.VarChar(100)
+  numeroAfiliado   String?         @map("numero_afiliado") @db.VarChar(50)
+  medicoCabecera   String?         @map("medico_cabecera") @db.VarChar(150)
+  medicoTelefono   String?         @map("medico_telefono") @db.VarChar(30)
+  donante          Boolean?        // null = sin dato
+  // Última vez que se tocó la ficha (datos o contactos): «Actualizada el 28/11/2026».
+  fichaActualizadaEn DateTime?     @map("ficha_actualizada_en")
 
   // Foto de perfil: ruta relativa (ej. /fotos/moni.jpg) servida por el backend; la app la
   // antepone a la URL de la API. Sin foto, la app muestra las iniciales.
@@ -295,6 +307,28 @@ model Recordatorio {
   hechoA         DateTime?        @map("hecho_a")
   hechoPor       Int?             @map("hecho_por")
 
+  // Repetición de medicación: «cada 8 h» (repeticion_horas) y series sin fecha de fin (sin_fin), que se van
+  // extendiendo solas al listar (ver extenderSeriesSinFin en recordatoriosController).
+  repeticionHoras Int?            @map("repeticion_horas")
+  sinFin          Boolean         @default(false) @map("sin_fin")
+
+  // Datos propios de cada tipo (todos opcionales). Se copian en cada repetición de la serie.
+  //   medicación: instrucciones («Con comida»), comprimidos en la caja (aviso de «te quedan pocos») y una nota.
+  //   turno:      profesional, especialidad, lugar (dirección, se abre en el mapa) y motivo.
+  //   vacuna:     número de dosis («1.ª», «Refuerzo») y fecha de la próxima. Al marcarla «dada» se registra en
+  //               la libreta (tabla vacuna) y queda vinculada; vacuna_generada dice que la creó la marca (y
+  //               «Deshacer» la borra).
+  instrucciones   String?         @db.VarChar(100)
+  comprimidosCaja Int?            @map("comprimidos_caja")
+  nota            String?         @db.VarChar(500)
+  profesional     String?         @db.VarChar(150)
+  especialidad    String?         @db.VarChar(100)
+  lugar           String?         @db.VarChar(255)
+  motivo          String?         @db.VarChar(255)
+  numeroDosis     String?         @map("numero_dosis") @db.VarChar(30)
+  proximaDosis    DateTime?       @map("proxima_dosis") @db.Date
+  vacunaGenerada  Boolean         @default(false) @map("vacuna_generada")
+
   // Relaciones
   grupo       GrupoFamiliar @relation(fields: [grupoId], references: [id], onDelete: Cascade)
   usuario     Usuario       @relation("RecordatorioCreadoPor", fields: [creadoPor], references: [id], onDelete: Cascade)
@@ -348,6 +382,9 @@ model ContactoEmergencia {
   nombre        String     @db.VarChar(150)
   telefono      String     @db.VarChar(30)
   relacion      String?    @db.VarChar(100)
+  // El contacto principal va primero y en grande («Llamar a Mónica (hija)»). A lo sumo uno por integrante: lo
+  // garantiza el controller al marcar uno (desmarca los demás).
+  principal     Boolean    @default(false)
 
   // Relaciones
   integrante Integrante @relation(fields: [integranteId], references: [id], onDelete: Cascade)
