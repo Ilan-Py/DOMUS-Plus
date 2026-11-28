@@ -11,6 +11,7 @@ import InlineError from './InlineError';
 import Ilustracion from './Ilustracion';
 import FormField from './FormField';
 import OptionPicker from './OptionPicker';
+import { enlaceWhatsApp } from '../utils/displayFormat';
 
 // Misma lista que valida el backend (profesionalSaludController.js).
 const ESPECIALIDADES = [
@@ -28,15 +29,6 @@ import { confirmarDestructivo } from '../utils/confirm';
 // Scripts/05_emergencia.sql). Reusable tal cual en el perfil de una persona
 // (pediatra/médico de cabecera) o de una mascota (veterinario) — sólo cambia
 // la etiqueta visual, no la lógica.
-// WhatsApp: número argentino a formato internacional (549 + área + número, sin 0 ni 15).
-function enlaceWhatsApp(telefono) {
-  let d = String(telefono || '').replace(/\D/g, '');
-  if (d.startsWith('00')) d = d.slice(2);
-  if (d.startsWith('0')) d = d.slice(1);
-  if (!d.startsWith('54')) d = `54${d}`;
-  if (!d.startsWith('549')) d = `549${d.slice(2)}`;
-  return `https://wa.me/${d}`;
-}
 
 export default function ProfessionalContactsSection({ parentType, parentId, nombreDueno }) {
   const esMascota = parentType === 'mascota';

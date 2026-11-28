@@ -67,7 +67,7 @@ Reemplaza a la tabla de [03-definicion.md §1.3](03-definicion.md). Donde difier
 | Integrante sin cuenta propia | **persona sin cuenta** | perfil sin cuenta, dependiente | «Perfil» no le dice nada a Héctor (P2). *Cambia 03 §1.3*, que decía «perfil sin cuenta»; `AddMenu` ya usa esta |
 | Persona con cuenta en el grupo | **persona con acceso** | integrante, miembro (en la interfaz) | CTA-02: «2 integrantes» en Cuenta contra «5 integrantes» en Familia |
 | El grupo | **tu familia** (en frases) · **grupo familiar** (en ajustes) | grupo, hogar | — |
-| Roles (D3) | **Creó el grupo** · **Coordina** · **Puede editar** · **Sólo mira** (`TODO(backend)` CTA-07) | Dueño, Admin, Miembro | «Dueño» tiene género y suena a propiedad; «Admin» choca con el admin del sistema |
+| Roles (D3) | **Dueño** · **Coordina** · **Puede editar** · **Sólo mira** (`TODO(backend)` CTA-07) | Creó el grupo, Admin, Miembro | «Creó el grupo» describe en vez de nombrar el rol y se entendía menos en la barra lateral (review papercut de Familia, se acepta que «Dueño» tiene género); «Admin» choca con el admin del sistema |
 | Aviso de medicación | **dosis** | recordatorio, evento, toma | Una sola palabra para la cosa. «Toma» se deja (03 decía las dos): sobraba |
 | Aviso de médico | **turno** (con día y hora) · **control** (de rutina) | cita, evento | — |
 | Aviso de vacuna | **vacuna** (aplicar) · **próxima dosis** (de una vacuna) | refuerzo, recordatorio | — |

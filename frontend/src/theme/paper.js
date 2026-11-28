@@ -148,6 +148,20 @@ input:-webkit-autofill:focus {
   -webkit-text-fill-color: #2A2421 !important;
   caret-color: #2A2421;
 }
+
+/* Foco visible para quien navega con teclado (sólo :focus-visible, no al hacer clic): anillo terracota de 3 px,
+   4.65:1 sobre el fondo. Cubre botones, enlaces, campos y los elementos con tabindex de react-native-web. */
+:where(a, button, input, select, textarea, [role="button"], [role="link"], [role="checkbox"], [role="radio"], [role="tab"], [role="menuitem"], [tabindex]):focus-visible {
+  outline: 3px solid #C24623 !important;
+  outline-offset: 2px;
+}
+[tabindex="-1"]:focus-visible { outline: none !important; }
+
+/* Toques: sin la demora del doble toque para zoom y sin el resaltado gris del navegador. */
+[role="button"], [role="link"], [role="checkbox"], [role="radio"], a, button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
 `;
 
 export function injectPaperCss() {

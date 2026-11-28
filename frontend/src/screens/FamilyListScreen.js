@@ -38,6 +38,7 @@ import FadeSlideIn from '../components/FadeSlideIn';
 import FadeOutRow, { EXIT_DURATION } from '../components/FadeOutRow';
 import { confirmarDestructivo } from '../utils/confirm';
 import EntityAvatar from '../components/EntityAvatar';
+import { IconoDeco } from '../components/CamposAviso';
 
 // Layout (ver DESIGN.md): desde 1024px, banner a todo el ancho y debajo dos
 // columnas (64% integrantes y mascotas / 36% «Hoy en tu familia») en un
@@ -67,9 +68,13 @@ function MemberCard({ incompleta, icon, nombre, apellido, nombreCompleto, fotoUr
           </View>
           {!!chips && chips.length > 0 && (
             <View style={styles.chips}>
+              {/* Las alergias son el dato crítico: relleno terracota fuerte con ícono de advertencia. El grupo
+                  sanguíneo queda neutro, para que no pesen igual. */}
               {chips.map((c) => (
                 <View key={c.texto} style={[styles.chip, c.tono === 'sangre' ? styles.chipSangre : c.tono === 'alergia' ? styles.chipAlergia : styles.chipSalvia]}>
-                  <Text style={[styles.chipTexto, c.tono === 'sangre' ? { color: '#9A3416' } : c.tono === 'alergia' ? { color: '#7A5112' } : { color: '#3B5A4C' }]} numberOfLines={1}>
+                  {c.tono === 'alergia' && <IconoDeco name="warning" size={14} color="#FFFFFF" />}
+                  {c.tono === 'sangre' && <IconoDeco name="water" size={13} color={colors.textBody} />}
+                  <Text style={[styles.chipTexto, c.tono === 'sangre' ? { color: colors.ink } : c.tono === 'alergia' ? { color: '#FFFFFF' } : { color: '#3B5A4C' }]} numberOfLines={1}>
                     {c.texto}
                   </Text>
                 </View>
@@ -221,7 +226,7 @@ export default function FamilyListScreen({ navigation }) {
 
   const hoyFin = new Date();
   hoyFin.setHours(23, 59, 59, 999);
-  const alertas = calcularAlertas({ avisos, vacunas });
+  const alertas = calcularAlertas({ vacunas, todos, integrantes, mascotas });
   const hoyInicio = inicioDeDia(new Date());
   const esDeHoy = (a) => a.fecha >= hoyInicio && a.fecha <= hoyFin;
 
@@ -276,32 +281,46 @@ export default function FamilyListScreen({ navigation }) {
   }
 
   // ---------------- bloques ----------------
-  // Encabezado: nombre del grupo, los datos que piden acción (los ceros no se muestran, FAM-02) y «Agregar».
+  // Encabezado: nombre del grupo, los tres datos como texto con número grande (a la izquierda; con la familia vacía no
+  // se muestran) y «Agregar» sola a la derecha. En escritorio la casita va apoyada sobre una loma, encima del canto.
   const cargandoAvisos = avisos === null;
+  const familiaVacia = !loading && integrantes.length + mascotas.length === 0;
+  const tamanoCasita = desktop ? 128 : 80;
   const banner = (
     <PaperBanner
       titulo={grupo?.nombre}
       bajada={resumen}
       // Con la familia vacía la ilustración ya está en el estado vacío: no se repite arriba.
-      ilustracion={!loading && integrantes.length + mascotas.length === 0 ? null : <Ilustracion nombre="familia" size={desktop ? 112 : 80} />}
+      ilustracion={familiaVacia ? null : <Ilustracion nombre="familia" size={tamanoCasita} />}
+      apoyada={desktop}
+      tamanoIlustracion={tamanoCasita}
     >
       <View style={styles.stats}>
-        <StatChip valor={cargandoAvisos ? null : dosisHoy} singular="dosis" plural="dosis" sufijo="hoy" tono="alerta" ocultarSiCero />
-        <StatChip valor={cargandoAvisos ? null : turnosSemana} singular="turno" sufijo="esta semana" ocultarSiCero />
-        <StatChip valor={fichasIncompletas} singular="ficha sin completar" plural="fichas sin completar" tono="alerta" ocultarSiCero />
+        {!familiaVacia && (
+          <>
+            <StatChip variante="dato" valor={cargandoAvisos ? null : dosisHoy} singular="dosis" plural="dosis" sufijo="hoy" tono="alerta" />
+            <StatChip variante="dato" valor={cargandoAvisos ? null : turnosSemana} singular="turno" sufijo="esta semana" />
+            <StatChip variante="dato" valor={loading ? null : fichasIncompletas} singular="ficha incompleta" plural="fichas incompletas" tono="alerta" />
+          </>
+        )}
       </View>
       <AddMenu onElegir={alElegirAgregar} style={styles.agregar} />
     </PaperBanner>
   );
 
-  const alertasBloque = (
-    <>
-      {!loading && integrantes.length + mascotas.length > 0 && (
-        <PrimerosPasos grupoId={grupo?.id} integrantes={integrantes} mascotas={mascotas} avisos={todos} vacunas={vacunas} navigation={navigation} />
-      )}
-      <AlertasFamilia alertas={alertas} />
-    </>
+  // «Ver» de una alerta: abre la ficha (pestaña de vacunas, la que abre por defecto).
+  function verAlerta(al) {
+    const lista = al.dueno.clase === 'integrante' ? integrantes : mascotas;
+    const member = lista.find((m) => m.id === al.dueno.id);
+    if (!member) return;
+    const nombre = al.dueno.clase === 'integrante' ? `${member.nombre} ${member.apellido}` : member.nombre;
+    openProfile({ id: member.id, tipo: al.dueno.clase, nombre, member });
+  }
+
+  const primerosPasos = !loading && integrantes.length + mascotas.length > 0 && (
+    <PrimerosPasos grupoId={grupo?.id} integrantes={integrantes} mascotas={mascotas} avisos={todos} vacunas={vacunas} navigation={navigation} />
   );
+  const alertasBloque = <AlertasFamilia alertas={alertas} onVer={verAlerta} />;
   const hoyCard = (
     <HoyPanel
       avisos={avisos}
@@ -494,6 +513,8 @@ export default function FamilyListScreen({ navigation }) {
                   {!vacio && semanaCard}
                 </View>
                 <View style={styles.colMiembros}>
+                  {/* El checklist va arriba de Integrantes: así no empuja «Hoy» abajo del pliegue. */}
+                  {primerosPasos}
                   {loading ? cargando : vacio ? <View style={styles.bandeja}>{primerIngreso}</View> : (
                     <>
                       {listaDeIntegrantes}
@@ -505,7 +526,9 @@ export default function FamilyListScreen({ navigation }) {
             </View>
           ) : (
             <View style={styles.stack}>
+              {/* En una columna, «Hoy» primero: el checklist va debajo para no empujarlo abajo del pliegue. */}
               {!vacio && hoyCard}
+              {primerosPasos}
               {loading ? cargando : vacio ? <View style={styles.bandeja}>{primerIngreso}</View> : (
                 <>
                   {listaDeIntegrantes}
@@ -522,7 +545,7 @@ export default function FamilyListScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  agregar: { alignSelf: 'flex-start' },
+  agregar: { alignSelf: 'center', marginLeft: 'auto' },
   emergencyBadgePrincipal: { backgroundColor: '#C24623', borderColor: '#C24623' },
   root: { flex: 1, backgroundColor: colors.bg },
   scroll: { paddingBottom: 112 },
@@ -532,8 +555,7 @@ const styles = StyleSheet.create({
   // Escritorio: alineado a la izquierda, pegado a la barra lateral (sin pasillo vacío).
   containerIzq: { alignSelf: 'flex-start' },
 
-  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, flexShrink: 1, maxWidth: '100%' },
-  stat: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, backgroundColor: 'rgba(255, 255, 255, 0.7)' },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 32, rowGap: 12, flexShrink: 1, maxWidth: '100%' },
   colHoy: { flex: 1.2, minWidth: 0, gap: 24 },
   colMiembros: { flex: 1, minWidth: 0, gap: 24 },
   detalleFila: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
@@ -581,11 +603,11 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
-  chip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, maxWidth: '100%' },
-  chipSangre: { backgroundColor: '#FAECE7' },
-  chipAlergia: { backgroundColor: '#FDF3E1' },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, maxWidth: '100%' },
+  chipSangre: { backgroundColor: '#F3EAE0' },
+  chipAlergia: { backgroundColor: '#A6291B' }, // blanco encima 7.0:1
   chipSalvia: { backgroundColor: '#E8F0EC' },
-  chipTexto: { fontSize: 13, lineHeight: 18, fontFamily: poppinsWeight('600') },
+  chipTexto: { flexShrink: 1, fontSize: 13, lineHeight: 18, fontFamily: poppinsWeight('600') },
   progresoBloque: { marginTop: 10, gap: 4 },
   progresoPista: { height: 8, borderRadius: 4, backgroundColor: colors.arena, overflow: 'hidden' },
   progresoRelleno: { height: 8, borderRadius: 4, backgroundColor: colors.ocre },

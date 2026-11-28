@@ -9,13 +9,14 @@ import PressScale from './PressScale';
 import { mostrarToast } from './ToastHost';
 import EventItem from './EventItem';
 import Ilustracion from './Ilustracion';
+import IconoTipo from './IconoTipo';
 import InlineError from './InlineError';
 import ErrorBanner from './ErrorBanner';
 import { useAuth } from '../context/AuthContext';
-import { color, texto, espacio, radio, tactil } from '../theme/tokens';
+import { color, texto, espacio, radio, tactil, tipoEvento } from '../theme/tokens';
 import { hora, fechaLarga, fechaCorta, plural } from '../utils/formato';
 import { marcar, pasar, horaParaPasar, separarHoy, estadoParaMostrar, palabras, detalleDeMarca } from '../data/dosis';
-import { dayKey, TONO_CATEGORIA, FondoCategorias } from './MiniCalendar';
+import { dayKey } from './MiniCalendar';
 import {
   colorDeMiembro,
   duenoDeAviso,
@@ -265,7 +266,7 @@ export function HoyPanel({ todos, error, actualizar, recargar, integrantes, masc
                 <Text style={estilos.ayuda}>
                   {marcadosHoy.length ? 'Lo que se marcó queda abajo, por si hay que corregir algo.' : 'Cuando programes una dosis o un turno, aparece acá.'}
                 </Text>
-                {!marcadosHoy.length && <BotonSuave title="Agregar" onPress={onProgramar} />}
+                {!marcadosHoy.length && <BotonSuave title="Agregar dosis o turno" onPress={onProgramar} />}
               </View>
             </View>
           )}
@@ -290,21 +291,55 @@ export function HoyPanel({ todos, error, actualizar, recargar, integrantes, masc
 // Alertas proactivas: vacunas próximas o vencidas. Lo que quedó sin marcar ya está en «Hoy» (con sus acciones):
 // repetirlo acá era un segundo aviso rojo sin nada que hacer.
 // ---------------------------------------------------------------------------
-export function calcularAlertas({ vacunas }) {
+// Comprimidos: si una medicación tiene cargados los «comprimidos en la caja», quedan la caja menos las tomas
+// marcadas «dada» (se cuenta un comprimido por toma). Con 5 o menos, y tomas pendientes por delante, se avisa.
+const POCOS_COMPRIMIDOS = 5;
+function alertasDeComprimidos(todos, nombreDe) {
+  const series = {};
+  (todos || []).forEach((r) => {
+    if (r.tipo !== 'medicacion' || !r.comprimidos_caja) return;
+    const clave = r.serie_id || `r${r.id}`;
+    const s = (series[clave] = series[clave] || { r, hechos: 0, pendientes: 0 });
+    if (r.estado === 'hecho') s.hechos += 1;
+    if (r.estado === 'pendiente' && r.fecha >= new Date()) s.pendientes += 1;
+  });
+  return Object.entries(series)
+    .map(([clave, s]) => ({ clave, s, quedan: s.r.comprimidos_caja - s.hechos }))
+    .filter(({ s, quedan }) => s.pendientes > 0 && quedan <= POCOS_COMPRIMIDOS)
+    .map(({ clave, s, quedan }) => {
+      const d = duenoDeAviso(s.r);
+      const nombre = d ? nombreDe(d) : null;
+      const que = s.r.descripcion || 'la medicación';
+      return {
+        id: `c${clave}`,
+        tipo: 'medicacion',
+        tono: quedan <= 0 ? 'danger' : 'aviso',
+        dueno: d && nombre ? { ...d, nombre } : null,
+        texto: quedan <= 0
+          ? `Se terminaron los comprimidos de ${que}${nombre ? ` (${nombre})` : ''}`
+          : `Quedan ${plural(quedan, 'comprimido')} de ${que}${nombre ? ` (${nombre})` : ''}`,
+      };
+    });
+}
+
+export function calcularAlertas({ vacunas, todos, integrantes = [], mascotas = [] }) {
   const ahora = new Date();
-  const alertas = [];
+  const nombreDe = (d) => (d.clase === 'integrante' ? integrantes : mascotas).find((x) => x.id === d.id)?.nombre;
+  const alertas = alertasDeComprimidos(todos, nombreDe);
   const en30 = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
   vacunas
     .filter((v) => v.proxima)
     .forEach((v) => {
+      const dueno = { clase: v.duenoClase, id: v.duenoId, nombre: v.duenoNombre };
       if (v.proxima < inicioDeDia(ahora)) {
-        alertas.push({ id: `v${v.id}`, tono: 'danger', icon: 'shield-outline', texto: `${v.duenoNombre}: la vacuna ${v.nombre} está vencida` });
+        alertas.push({ id: `v${v.id}`, tipo: 'vacuna', tono: 'danger', dueno, texto: `${v.duenoNombre}: la vacuna ${v.nombre} está vencida` });
       } else if (v.proxima <= en30) {
         const dias = Math.round((inicioDeDia(v.proxima) - inicioDeDia(ahora)) / 86400000);
         alertas.push({
           id: `v${v.id}`,
+          tipo: 'vacuna',
           tono: 'aviso',
-          icon: 'shield-outline',
+          dueno,
           texto: `${v.duenoNombre}: ${v.nombre} ${dias === 0 ? 'es hoy' : `en ${dias} día${dias === 1 ? '' : 's'}`}`,
         });
       }
@@ -312,16 +347,32 @@ export function calcularAlertas({ vacunas }) {
   return alertas.slice(0, 4);
 }
 
-export function AlertasFamilia({ alertas }) {
+// Cada alerta lleva el ícono de su tipo (jeringa para vacunas) y «Ver», que abre la ficha en la pestaña de vacunas,
+// donde se registra la dosis aplicada.
+export function AlertasFamilia({ alertas, onVer }) {
   if (!alertas.length) return null;
   return (
-    <View style={estilos.alertas} accessibilityRole="alert">
-      {alertas.map((al) => (
-        <View key={al.id} style={[estilos.alerta, al.tono === 'danger' ? estilos.alertaDanger : estilos.alertaAviso]}>
-          <Ionicons name={al.icon} size={18} color={al.tono === 'danger' ? '#9A3416' : '#7A5112'} />
-          <Text style={[estilos.alertaTexto, { color: al.tono === 'danger' ? '#9A3416' : '#7A5112' }]}>{al.texto}</Text>
-        </View>
-      ))}
+    // Sin role=alert: se anunciaría entera en cada recarga. Las alertas están arriba de todo y se leen al entrar.
+    <View style={estilos.alertas}>
+      {alertas.map((al) => {
+        const tinta = al.tono === 'danger' ? '#9A3416' : '#7A5112';
+        return (
+          <View key={al.id} style={[estilos.alerta, al.tono === 'danger' ? estilos.alertaDanger : estilos.alertaAviso]}>
+            <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <IconoTipo tipo={al.tipo} size={18} color={tinta} />
+            </View>
+            <Text style={[estilos.alertaTexto, { color: tinta }]}>{al.texto}</Text>
+            {!!onVer && !!al.dueno && (
+              <PressScale contentStyle={estilos.alertaAccion} onPress={() => onVer(al)} accessibilityRole="link" accessibilityLabel={`Ver la ficha: ${al.texto}`}>
+                <Text style={[estilos.alertaAccionTexto, { color: tinta }]}>Ver</Text>
+                <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  <Ionicons name="chevron-forward" size={16} color={tinta} />
+                </View>
+              </PressScale>
+            )}
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -344,19 +395,26 @@ export function SemanaTira({ avisos, onElegirDia }) {
         {dias.map((d, i) => {
           const delDia = (avisos || []).filter((a) => (i === 0 ? a.fecha <= finDeDia(d) : mismoDia(a.fecha, d)));
           const esHoy = i === 0;
-          const categorias = esHoy ? [] : [...new Set(delDia.map(categoriaDe))];
-          const tono = TONO_CATEGORIA[categorias[0]];
+          // El relleno de color es sólo de Hoy; los días con algo llevan un puntito por tipo debajo del número.
+          const categorias = ['medicacion', 'vacuna', 'control'].filter((t) => delDia.some((a) => categoriaDe(a) === t));
           return (
             <PressScale
               key={i}
               style={estilos.diaCelda}
-              contentStyle={[estilos.dia, esHoy ? estilos.diaHoy : tono && { backgroundColor: tono.bg, borderWidth: 1, borderColor: tono.borde }]}
+              contentStyle={[estilos.dia, esHoy && estilos.diaHoy]}
               onPress={() => onElegirDia(dayKey(d))}
-              accessibilityLabel={`${esHoy ? 'Hoy, ' : ''}${fechaCorta(d)}: ${delDia.length === 0 ? 'nada programado' : plural(delDia.length, 'aviso')}`}
+              /* Los puntitos dicen el tipo sólo con color: el label lo dice con palabras («1 medicación y 1 turno o control»). */
+              accessibilityLabel={`${esHoy ? 'Hoy, ' : ''}${fechaCorta(d)}: ${delDia.length === 0 ? 'nada programado' : categorias
+                .map((c) => `${delDia.filter((a) => categoriaDe(a) === c).length} ${tipoEvento[c].etiqueta.toLowerCase()}`)
+                .join(' y ')}`}
             >
-              <FondoCategorias categorias={categorias} />
               <Text style={[estilos.diaNombre, esHoy && estilos.diaNombreHoy]}>{esHoy ? 'hoy' : NOMBRE_DIA[d.getDay()]}</Text>
               <Text style={[estilos.diaNumero, esHoy && estilos.diaNombreHoy]}>{d.getDate()}</Text>
+              <View style={estilos.puntos}>
+                {categorias.map((c) => (
+                  <View key={c} style={[estilos.punto, { backgroundColor: esHoy ? color.sobreColor : tipoEvento[c].marca }]} />
+                ))}
+              </View>
             </PressScale>
           );
         })}
@@ -380,7 +438,7 @@ const estilos = StyleSheet.create({
   botonApagado: { opacity: 0.55 },
   botonEtiqueta: { fontSize: 15, fontFamily: poppinsWeight('600'), color: color.tinta },
   botonEtiquetaTexto: { color: color.terracotaTexto, textDecorationLine: 'underline' },
-  hojaMargen: { marginRight: 7, marginBottom: 8 }, // lugar para la hoja de color que asoma detrás
+  hojaMargen: { marginRight: 6, marginBottom: 6 }, // lugar para la hoja de color que asoma detrás
   cab: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   titulo: { fontSize: 22, lineHeight: 30, fontFamily: SERIF_BOLD, color: colors.ink },
   enlace: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 48 },
@@ -401,6 +459,10 @@ const estilos = StyleSheet.create({
   diaNombre: { fontSize: 13, lineHeight: 18, color: colors.textBody, textTransform: 'uppercase' },
   diaNombreHoy: { color: '#FFFFFF' },
   diaNumero: { fontSize: 22, lineHeight: 28, fontFamily: SERIF_BOLD, color: colors.ink },
+  puntos: { flexDirection: 'row', gap: 4, height: 8, alignItems: 'center' },
+  punto: { width: 7, height: 7, borderRadius: 4 },
+  alertaAccion: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: tactil.minimo, paddingLeft: espacio[2] },
+  alertaAccionTexto: { fontSize: 14, fontFamily: poppinsWeight('600'), textDecorationLine: 'underline' },
   suaveWrap: { alignSelf: 'flex-start' },
   suave: { minHeight: 48, paddingHorizontal: 20, borderRadius: 24, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(42, 36, 33, 0.22)', backgroundColor: 'transparent' },
   suaveHover: { backgroundColor: '#F3EAE0' },

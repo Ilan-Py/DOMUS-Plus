@@ -259,7 +259,7 @@ export default function StyleguideScreen() {
         <Subtitulo>Hoja de color que asoma (sólo la protagonista de cada pantalla)</Subtitulo>
         <View style={estilos.fila}>
           {Object.keys(hoja.colores).map((h, i) => (
-            <PaperCard key={h} nivel={2} hoja={h} rotacion={i % 2 ? -1 : 1} style={estilos.nivel} wrapperStyle={{ marginRight: 8, marginBottom: 8 }}>
+            <PaperCard key={h} nivel={2} hoja={h} style={estilos.nivel} wrapperStyle={{ marginRight: 6, marginBottom: 6 }}>
               <Text style={[texto.etiqueta, { color: color.tinta }]}>{h}</Text>
               <Text style={[texto.meta, { color: color.texto }]}>{i % 2 ? '−1°' : '+1°'}</Text>
             </PaperCard>

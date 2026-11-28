@@ -15,12 +15,24 @@ const TONOS = {
   ok: { fondo: color.salviaPalido, texto: color.salviaTexto, borde: 'rgba(74, 107, 93, 0.25)' }, // 6.32:1
 };
 
-export default function StatChip({ valor, singular, plural: pluralForma, sufijo, tono = 'neutro', onPress, ocultarSiCero = false, accessibilityHint }) {
+//
+// `variante="dato"`: sin caja, número grande arriba y la palabra abajo (para los datos de una cabecera). En cero el
+// número va en el color del texto, sin tono de alerta: «0 dosis hoy» también es información.
+export default function StatChip({ valor, singular, plural: pluralForma, sufijo, tono = 'neutro', onPress, ocultarSiCero = false, accessibilityHint, variante = 'chip' }) {
   if (ocultarSiCero && valor === 0) return null;
   const cargando = valor === null || valor === undefined;
   const t = TONOS[tono] || TONOS.neutro;
   const palabras = [valor === 1 ? singular : pluralForma || `${singular}s`, sufijo].filter(Boolean).join(' ');
   const frase = cargando ? palabras : `${plural(valor, singular, pluralForma)}${sufijo ? ` ${sufijo}` : ''}`;
+  if (variante === 'dato') {
+    const tinta = !cargando && valor > 0 && tono !== 'neutro' ? t.texto : color.tinta;
+    return (
+      <View style={estilos.dato} accessibilityLabel={cargando ? `Cargando ${frase}` : frase}>
+        <Text style={[texto.dato, estilos.datoNumero, { color: tinta }]}>{cargando ? '…' : valor}</Text>
+        <Text style={[texto.cuerpoChico, { color: color.texto }]}>{palabras}</Text>
+      </View>
+    );
+  }
   const contenido = (
     <>
       <Text style={[texto.etiqueta, estilos.numero, { color: t.texto }]}>{cargando ? '…' : valor}</Text>
@@ -53,4 +65,6 @@ const estilos = StyleSheet.create({
     borderWidth: 1,
   },
   numero: { fontFamily: 'PlusJakartaSans_600SemiBold', fontVariant: ['tabular-nums'] },
+  dato: { minWidth: 72 },
+  datoNumero: { fontSize: 32, lineHeight: 36 },
 });

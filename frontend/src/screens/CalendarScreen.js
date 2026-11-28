@@ -723,7 +723,7 @@ export default function CalendarScreen({ navigation, route }) {
   );
 
   const agenda = (
-    <PaperCard nivel={2} hoja="mostaza" rotacion={-1} style={styles.cartulina} wrapperStyle={styles.hojaMargen}>
+    <PaperCard nivel={2} hoja="mostaza" style={styles.cartulina} wrapperStyle={styles.hojaMargen}>
       <Text style={styles.agendaEyebrow} accessibilityRole="header">Agenda del día</Text>
       <View style={styles.agendaTitulo}>
         <Text style={styles.agendaFecha}>{formatSectionTitle(fechaElegida)}</Text>
@@ -779,7 +779,7 @@ export default function CalendarScreen({ navigation, route }) {
 
   // «Quedó sin marcar» sólo aparece cuando hay algo; si no, la agenda dice «Todo al día» en una línea.
   const pendientes = loading || sinMarcar.length === 0 ? null : (
-    <PaperCard nivel={2} hoja="terracota" style={styles.cartulina} wrapperStyle={styles.hojaMargen}>
+    <PaperCard nivel={2} style={styles.cartulina}>
       <Text style={styles.agendaEyebrow} accessibilityRole="header">Quedó sin marcar</Text>
       <View style={styles.lista}>
         <Text style={styles.agendaSub}>

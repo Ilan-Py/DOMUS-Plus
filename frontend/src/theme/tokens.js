@@ -138,9 +138,10 @@ export const elevacion = {
   },
 };
 
-// La hoja de color que asoma detrás de las tarjetas destacadas: ±1° y 6 px de desplazamiento.
+// La hoja de color que asoma detrás de la tarjeta protagonista (una por pantalla): misma forma, sin giro, corrida 6 px
+// abajo y a la derecha.
 export const hoja = {
-  giro: 1,
+  giro: 0,
   desplazamiento: 6,
   colores: { terracota: '#E3A28C', salvia: '#A7C2B3', mostaza: '#E8C078', rosa: color.rosa, arena: '#E4D6C6' },
 };

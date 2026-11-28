@@ -123,6 +123,41 @@ const DIBUJOS = {
       </G>
     </>
   ),
+  // Pastillero semanal con tapitas de colores y una cápsula suelta: encabezado de «Nueva medicación».
+  pastillero: (
+    <>
+      <Capa>
+        <Rect x={14} y={46} width={92} height={40} rx={8} fill={color.cartulina} {...CANTO} />
+      </Capa>
+      <Rect x={20} y={52} width={18} height={28} rx={4} fill={color.rosa} />
+      <Rect x={42} y={52} width={18} height={28} rx={4} fill={hoja.colores.mostaza} />
+      <Rect x={64} y={52} width={18} height={28} rx={4} fill={hoja.colores.salvia} />
+      <Rect x={86} y={52} width={14} height={28} rx={4} fill={hoja.colores.terracota} />
+      <G transform="rotate(-25 60 30)">
+        <Capa>
+          <Rect x={40} y={20} width={40} height={18} rx={9} fill={color.cartulina} {...CANTO} />
+        </Capa>
+        <Path d="M60 20 L71 20 A9 9 0 0 1 71 38 L60 38 Z" fill={color.terracota} />
+      </G>
+    </>
+  ),
+  // Jeringa de papel, inclinada: encabezado de «Nueva vacuna».
+  jeringa: (
+    <G transform="rotate(-40 60 60)">
+      <Capa>
+        <Rect x={30} y={48} width={52} height={24} rx={5} fill={color.cartulina} {...CANTO} />
+      </Capa>
+      <Rect x={34} y={52} width={30} height={16} rx={3} fill={hoja.colores.mostaza} />
+      <Rect x={44} y={48} width={2} height={8} fill="#E4D6C6" />
+      <Rect x={54} y={48} width={2} height={8} fill="#E4D6C6" />
+      <Capa>
+        <Rect x={14} y={54} width={18} height={12} rx={3} fill={color.salvia} {...CANTO} />
+      </Capa>
+      <Rect x={8} y={50} width={8} height={20} rx={3} fill={color.salvia} />
+      <Rect x={82} y={56} width={10} height={8} rx={2} fill={color.terracota} />
+      <Rect x={92} y={59} width={20} height={2} rx={1} fill={color.tinta} />
+    </G>
+  ),
   // Ficha con cruz: emergencia.
   ficha: (
     <>

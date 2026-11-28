@@ -148,10 +148,25 @@ return res.status(200).json({ codigo: 200, estado: 'ok', datos: resultado });
   post-it); el `PATCH` sólo toca esos campos si vienen en el pedido.
 - Fechas y horas que llegan sin zona (`"2026-11-28 05:00:00"`, de apps viejas) se interpretan como hora de Argentina con
   `instanteDe()` (`utils/validacion.js`), nunca con la zona del servidor (Render corre en UTC). La app manda ISO con `Z`.
-- Recordatorios periódicos (MEJ-005): `POST /api/recordatorios` con `repetir_cada_dias` (1–365; "cada mes" = 30)
-  y `repetir_veces` (2–100, default 10) crea **una fila por repetición**, todas con el mismo `serie_id`.
-  `DELETE /api/recordatorios/:id?alcance=siguientes` borra esa y las posteriores de la serie; sin
-  `alcance`, sólo esa. Editar/desactivar afectan sólo a esa repetición.
+- Recordatorios periódicos (MEJ-005): `POST /api/recordatorios` crea **una fila por toma**, todas con el mismo `serie_id`.
+  Ritmo: `repetir_cada_dias` (1–365) con `horarios: ["08:00","20:00"]` opcional (varias veces por día) o
+  `repetir_cada_horas` (1–24, sólo medicación). Fin (uno solo): `repetir_veces` (2–100, default 10), `hasta_fecha`
+  (AAAA-MM-DD, inclusive, hasta un año) o `sin_fin: true` (sólo medicación: crea 60 días y `GET /api/recordatorios`
+  la extiende sola cuando le quedan menos de 30). Tope: 400 filas por pedido. Con `horarios`, las tomas de hoy que ya
+  pasaron se saltean. `DELETE /api/recordatorios/:id?alcance=siguientes` borra esa y las posteriores de la serie (y la
+  serie deja de ser «sin fin»); sin `alcance`, sólo esa. Editar/desactivar afectan sólo a esa repetición.
+- Datos por tipo de recordatorio (opcionales, se copian en cada fila de la serie): medicación `instrucciones`,
+  `comprimidos_caja` (aviso de «quedan pocos» en Familia: caja − tomas dadas), `nota`; turno `profesional`,
+  `especialidad`, `lugar`, `motivo`, `nota`; vacuna `numero_dosis`, `proxima_dosis`, `nota`. Al marcar «hecho» una
+  vacuna de alguien se crea su fila en `vacuna` (libreta) con la próxima dosis (`vacuna_generada`); «Deshacer» u
+  «omitido» la borran.
+- Ficha de emergencia: `PATCH /api/familia/integrantes/:id/emergencia` además acepta `alergias_graves` (subconjunto de
+  `alergias`), `condiciones`, `dispositivos` (listas con coma), `obra_social`, `numero_afiliado`, `medico_cabecera`,
+  `medico_telefono` y `donante` (true/false/null); los nuevos sólo se tocan si vienen. Cualquier cambio en la ficha o
+  en sus contactos actualiza `ficha_actualizada_en`. El peso de la ficha es el último de `/api/salud/pesos`.
+  «Toma actualmente» no se carga a mano: sale de la medicación pendiente del Calendario (`utils/tomaActual.js`).
+- Contactos de emergencia: `principal` (uno por integrante; el primero que se carga). `PATCH …/contactos-emergencia/:id`
+  con sólo `{ principal: true }` lo hace principal. El listado viene con el principal primero.
 - `POST /api/auth/registrar` no devuelve token: hay que llamar a login después.
 
 ## Convenciones del frontend
@@ -167,7 +182,9 @@ return res.status(200).json({ codigo: 200, estado: 'ok', datos: resultado });
   `src/theme/` en vez de estilos sueltos. Ver `docs/DESIGN_SYSTEM.md`.
 - **Sistema papercut (review UI/UX, `docs/ux/`):** código nuevo importa de `src/theme/tokens.js` (`color`, `texto`,
   `espacio`, `radio`, `tactil`, `tipoEvento`, `estadoDosis`). Componentes: `PaperBanner`, `StatChip`, `EventItem`,
-  `EmptySlot`, `AddMenu` (el único «Agregar» de la app), `Ilustracion`, `MemberCard`/`PetCard`; catálogo vivo en
+  `EmptySlot`, `AddMenu` (el único «Agregar» de la app), `Ilustracion`, `MemberCard`/`PetCard`, `TexturaPapel` (fibra
+  de cartulina: tile PNG de 19 KB generado con `node scripts/generar-textura-papel.js`; sólo en superficies
+  decorativas, hoy en `PaperBanner`); catálogo vivo en
   `http://localhost:8081/styleguide` y reglas en `docs/ux/04-design-system.md`. Sin degradados, vidrio ni blur;
   sombras de papel (corridas, `shadowRadius: 0`).
 - **Textos:** voz y vocabulario en `docs/ux/05-copy.md` (dosis «dada / no se dio / sin marcar», «persona con acceso»
@@ -176,8 +193,19 @@ return res.status(200).json({ codigo: 200, estado: 'ok', datos: resultado });
 - **Toasts:** `mostrarToast(texto, 'error')` en todo `catch`; acciones reversibles con
   `mostrarToast(texto, { accion: { etiqueta: 'Deshacer', onPress } })`.
 - **Marcar dosis/turnos:** siempre por `src/data/dosis.js` (`marcar`, `pasar`, `horaParaPasar`), no con `desactivar`.
-- **Sin conexión:** `src/utils/cacheLocal.js` guarda familia, contactos y tratamientos para abrir la ficha sin red; se
-  borra en `clearSession`. No guardar ahí nada más.
+- **Sin conexión:** `src/utils/cacheLocal.js` guarda familia, contactos y lo clínico de la ficha (`clinico:<id>`:
+  «toma actualmente» y peso) para abrir la ficha y su pantalla completa sin red; se borra en `clearSession`. No
+  guardar ahí nada más.
+- **Ficha de emergencia:** la lee un médico o un vecino con apuro. Papel sólo en la cabecera; el cuerpo es blanco, con
+  texto casi negro y bordes sólidos. El rojo queda para lo crítico (alergias graves, llamar).
+- **Teléfonos:** siempre `formatearTelefono` / `enlaceWhatsApp` de `utils/displayFormat.js` (mismo formato sin importar
+  cómo se cargó).
+- **Accesibilidad web (`components/CamposAviso.js`, `utils/plataforma.js`):** opciones con `Chip` dentro de
+  `FilaChips etiqueta="…"` (radio, o checkbox con `multiple`; `accion` para botones con forma de chip); nunca un campo
+  adentro de un botón. Íconos al lado de un texto con `IconoDeco` (oculto al lector). Navegar fuera de la app (tel:,
+  WhatsApp, mapa) con `propsDeEnlace(url)` → `<a href>` real en web. `esEscritorio()` para el autofoco y para que
+  «Llamar» copie el número. Errores de grupos de chips: `Etiqueta inputRef={ref('campo')}` + `focusFirst`. El anillo
+  de foco (`:focus-visible`) es global, en `theme/paper.js`.
 - Se prueba en **web** (Chrome, Firefox, Brave) y Android físico (`adb reverse tcp:3000 tcp:3000`).
   iOS no está validado.
 

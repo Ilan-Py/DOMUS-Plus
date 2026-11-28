@@ -79,14 +79,33 @@ export function parseFechaHora(str) {
 
 // Sólo para mostrar — no altera el valor guardado. Normaliza cualquier
 // combinación de mayúsculas ("aNTIRRABICA") a formato oración.
-// Teléfono legible bajo estrés: 3425551234 → "342 555-1234", 1155550101 → "11 5555-0101".
-// Si la persona ya lo escribió con espacios, guiones o "+", se respeta tal cual.
+// Teléfono legible bajo estrés, siempre con el mismo formato sin importar cómo se cargó: «3425551234»,
+// «342 555-1234» y «(342) 555 1234» se ven todos «342 555-1234»; «1155550101» → «11 5555-0101». El prefijo
+// internacional se saca (+54 9) y el 0 / 15 de larga distancia también. Lo que no se reconoce se agrupa igual
+// (los últimos 4 dígitos después de un guion). No altera lo guardado.
+export function digitosTelefono(telefono) {
+  let d = String(telefono || '').replace(/\D/g, '');
+  if (d.startsWith('549') && d.length >= 12) d = d.slice(3);
+  else if (d.startsWith('54') && d.length >= 12) d = d.slice(2);
+  if (d.startsWith('0')) d = d.slice(1);
+  return d;
+}
+
 export function formatearTelefono(telefono) {
-  const t = String(telefono || '').trim();
-  if (/[^\d]/.test(t)) return t;
-  if (t.length === 10 && t.startsWith('11')) return `${t.slice(0, 2)} ${t.slice(2, 6)}-${t.slice(6)}`;
-  if (t.length === 10) return `${t.slice(0, 3)} ${t.slice(3, 6)}-${t.slice(6)}`;
-  return t;
+  const d = digitosTelefono(telefono);
+  if (!d) return String(telefono || '').trim();
+  if (d.length <= 4) return d; // 911, 107
+  if (d.length === 10 && d.startsWith('11')) return `${d.slice(0, 2)} ${d.slice(2, 6)}-${d.slice(6)}`;
+  if (d.length === 10) return `${d.slice(0, 3)} ${d.slice(3, 6)}-${d.slice(6)}`;
+  if (d.length > 7) return `${d.slice(0, d.length - 7)} ${d.slice(-7, -4)}-${d.slice(-4)}`;
+  return `${d.slice(0, -4)}-${d.slice(-4)}`;
+}
+
+// WhatsApp: número argentino a formato internacional (549 + área + número, sin 0 ni 15).
+export function enlaceWhatsApp(telefono, texto) {
+  const d = digitosTelefono(telefono);
+  const q = texto ? `?text=${encodeURIComponent(texto)}` : '';
+  return `https://wa.me/549${d}${q}`;
 }
 
 // FRM-03: sólo se pone en mayúscula la primera letra. Antes pasaba todo a minúscula y «VNC20» quedaba «vnc20»:

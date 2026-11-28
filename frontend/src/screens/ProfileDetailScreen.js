@@ -274,6 +274,7 @@ export default function ProfileDetailScreen({ navigation, route }) {
   }
   const irAAgregarVacuna = () => navigation.navigate('AddVaccine', ownerParams);
   const irAAgregarTratamiento = () => navigation.navigate('AddTreatment', ownerParams);
+  const irAProgramarDosis = () => navigation.navigate('Calendario', { screen: 'AddReminder', params: { tipo: 'medicacion', ...ownerParams } });
 
   const linea = armarLineaDeTiempo({ historial, vacunas, pesos, tratamientos });
 
@@ -361,7 +362,7 @@ export default function ProfileDetailScreen({ navigation, route }) {
   const fichero = (
     <View>
       {tabs}
-      <PaperCard nivel={2} hoja={esMascota ? 'salvia' : 'terracota'} rotacion={-1} style={styles.ficheroCard} wrapperStyle={styles.hojaMargen}>
+      <PaperCard nivel={2} hoja={esMascota ? 'salvia' : 'terracota'} style={styles.ficheroCard} wrapperStyle={styles.hojaMargen}>
         {!!error && <ErrorBanner message={error} onDismiss={() => setError('')} />}
         {loading ? (
           <View style={styles.list}>
@@ -417,6 +418,8 @@ export default function ProfileDetailScreen({ navigation, route }) {
                 <>
                   <View style={styles.tabHeader}>
                     <Text style={[styles.tabTitulo, styles.tabTituloCaja]}>Tratamientos de {corto}</Text>
+                    {/* Programar las tomas: el formulario abre con esta persona o mascota ya elegida. */}
+                    <PrimaryButton title="Programar dosis" variant="secondary" fullWidth={!desktop} onPress={irAProgramarDosis} />
                     <PrimaryButton title="Agregar tratamiento" variant="accent" fullWidth={!desktop} onPress={irAAgregarTratamiento} />
                   </View>
                   {tratamientos.map((item, i) => (

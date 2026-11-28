@@ -8,7 +8,8 @@ export const CERRAR_SESION = {
 };
 
 // Rol dentro de la familia (docs/ux/05-copy.md §3, D3). En la base: `dueno | miembro`.
-// «Dueño» tenía género y sonaba a propiedad; «Coordina» queda reservado para cuando exista el rol (CTA-07).
+// Se muestra el rol, no una descripción: «Creó el grupo» se entendía menos que «Dueño» en la barra lateral (review
+// papercut de Familia). «Coordina» queda reservado para cuando exista el rol (CTA-07).
 export function nombreDeRol(rol) {
-  return rol === 'dueno' || rol === 'dueño' ? 'Creó el grupo' : 'Puede editar';
+  return rol === 'dueno' || rol === 'dueño' ? 'Dueño' : 'Puede editar';
 }
