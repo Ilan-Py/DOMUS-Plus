@@ -41,6 +41,7 @@ import { TIPO_AVISO, tipoDeAviso, mismoDia, inicioDeDia } from '../utils/avisos'
 import { entregarTexto } from '../utils/resumenFichas';
 import PaperCutout from '../components/PaperCutout';
 import Pulse from '../components/Pulse';
+import SelloMarca from '../components/SelloMarca';
 import { cancelarNotificacion, sincronizarNotificaciones } from '../utils/notifications';
 import { parseFechaHora } from '../utils/displayFormat';
 import { confirmarDestructivo, elegirOpcion } from '../utils/confirm';
@@ -206,6 +207,7 @@ export default function CalendarScreen({ navigation, route }) {
 
   // Marca en el acto (interfaz optimista) y vuelve atrás si el servidor falla. `cambios === null` = como estaba.
   const antesDeMarcar = useRef({});
+  const [recienMarcado, setRecienMarcado] = useState(null);
   const actualizarMarca = useCallback((id, cambios) => {
     setRecordatorios((lista) =>
       lista.map((r) => {
@@ -225,6 +227,7 @@ export default function CalendarScreen({ navigation, route }) {
     if (dismissingId) return;
     setDismissingId(e.item.id);
     setActionError('');
+    setRecienMarcado(e.item.id); // el sello «✓ Dada» cae animado en esta fila
     const ok = await marcar({ ...e.item, fecha: e.fecha }, estado, {
       persona: e.dueno,
       hechoA,
@@ -234,6 +237,8 @@ export default function CalendarScreen({ navigation, route }) {
     });
     if (ok) cancelarNotificacion(e.item.id).catch(() => {});
     setDismissingId(null);
+    // Que el sello no vuelva a caer si la fila se vuelve a montar (cambio de vista, filtro).
+    setTimeout(() => setRecienMarcado((id) => (id === e.item.id ? null : id)), 1500);
   }
 
   function handleEditar(item) {
@@ -375,7 +380,11 @@ export default function CalendarScreen({ navigation, route }) {
   // Resumen del mes que se está viendo.
   const resumenMes = useMemo(() => {
     const delMes = evs.filter((e) => e.fecha.getMonth() === mes.getMonth() && e.fecha.getFullYear() === mes.getFullYear());
-    const dosisPasadas = delMes.filter((e) => e.item.tipo === 'medicacion' && (e.hecho || e.omitido || e.vencido));
+    // Dosis del mes hasta hoy inclusive (las de hoy aunque falte la hora: «1 de 2» a la mañana), más las que ya se
+    // marcaron aunque sean de un día que viene. Así «Deshacer» devuelve la dosis al total en vez de sacarla.
+    const finDeHoy = new Date();
+    finDeHoy.setHours(23, 59, 59, 999);
+    const dosisPasadas = delMes.filter((e) => e.item.tipo === 'medicacion' && (e.hecho || e.omitido || e.fecha <= finDeHoy));
     return {
       total: delMes.length,
       dadas: dosisPasadas.filter((e) => e.hecho).length,
@@ -482,7 +491,7 @@ export default function CalendarScreen({ navigation, route }) {
     if (e.hecho || e.omitido) {
       return (
         <View style={styles.marcaFila}>
-          <Text style={[styles.hechoTag, e.omitido && styles.omitidoTag]}>{detalleDeMarca(e.item)}</Text>
+          <SelloMarca texto={detalleDeMarca(e.item)} omitido={e.omitido} animar={recienMarcado === e.item.id} />
           <PressScale
             contentStyle={styles.btnTexto}
             onPress={() => marcarDeshacer(e)}
@@ -508,7 +517,8 @@ export default function CalendarScreen({ navigation, route }) {
       );
     }
     const deOtroDia = inicioDeDia(e.fecha) < hoy0;
-    const textoHecho = deOtroDia ? `${p.hecho} a las ${horaDe(e.fecha)}` : p.hecho;
+    // El botón dice la acción («Marcar como dada»), no el estado: un «✓ Dada» verde se leía como si ya estuviera dada.
+    const textoHecho = deOtroDia ? `${p.accion} (${horaDe(e.fecha)})` : p.accion;
     return (
       <>
         <Pulse trigger={ocupado} radio={12}>
@@ -516,7 +526,7 @@ export default function CalendarScreen({ navigation, route }) {
             contentStyle={styles.btnHecho}
             onPress={() => marcarEvento(e, 'hecho', deOtroDia ? e.fecha : undefined)}
             disabled={!!dismissingId}
-            accessibilityLabel={`${deOtroDia ? `${p.hecho} a horario, a las ${horaDe(e.fecha)}` : p.accion}: ${nombre}`}
+            accessibilityLabel={`${p.accion}${deOtroDia ? ` a horario, a las ${horaDe(e.fecha)}` : ''}: ${nombre}`}
           >
             {ocupado ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Ionicons name="checkmark" size={20} color="#FFFFFF" />}
             <Text style={styles.btnHechoTexto}>{textoHecho}</Text>
@@ -793,7 +803,7 @@ export default function CalendarScreen({ navigation, route }) {
 
   // Resumen del mes: «3 de 4 dosis dadas» con una barrita (sin párrafo explicativo: va como tooltip/ayuda).
   // Si en el mes no pasó ninguna dosis, ese dato no se muestra.
-  const ayudaDosis = 'De las dosis que ya pasaron este mes, cuántas se marcaron como dadas.';
+  const ayudaDosis = 'De las dosis de este mes hasta hoy, cuántas se marcaron como dadas.';
   const resumen = (
     <PaperCard nivel={2} style={styles.cartulina}>
       <Text style={styles.agendaEyebrow} accessibilityRole="header">{NOMBRE_MES(mes.getMonth())}</Text>
@@ -927,13 +937,12 @@ const styles = StyleSheet.create({
   avatarChipTexto: { fontSize: 15 },
   filtrarBtn: { flexDirection: 'row', gap: 6, width: 'auto', paddingHorizontal: 12 },
   filtrarBtnOn: { backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: colors.ink },
-  avatarChipOn: { borderColor: colors.ink, backgroundColor: '#FFFFFF' },
+  // Elegido: tinta con texto blanco, igual que «Todos» (antes era fondo blanco con texto blanco: no se leía).
+  avatarChipOn: { borderColor: colors.ink, backgroundColor: colors.ink },
   tipoChip: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1.5, borderColor: 'rgba(42, 36, 33, 0.18)' },
   tipoChipTexto: { fontSize: 14, fontFamily: poppinsWeight('600'), color: colors.ink },
   swatch: { width: 12, height: 12, borderRadius: 3 },
   hojaMargen: { marginRight: 7, marginBottom: 8 },
-  hechoTag: { fontSize: 14, fontFamily: poppinsWeight('600'), color: '#3B5A4C', paddingVertical: 8 },
-  omitidoTag: { color: '#6B6357' },
   marcaFila: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4 },
   btnTexto: { minHeight: 44, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center' },
   btnTextoTexto: { fontSize: 15, fontFamily: poppinsWeight('600'), color: '#AA451D', textDecorationLine: 'underline' },

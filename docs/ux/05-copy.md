@@ -97,7 +97,7 @@ Prioridad: **P0/P1** van en la Fase 6 junto con el arreglo de la pantalla; **P2*
 | Hoy · fila vencida | Venció mar 24 · 08:00 | **Era el martes 24/11 a las 08:00 · hace 4 días** | DOS-07 |
 | Hoy · fila de hoy, pasó la hora | Venció hoy · 08:00 | **Sin marcar · era a las 08:00** | — |
 | Hoy · fila de hoy, falta | Hoy · 20:00 | **20:00** (pendiente) · «en 2 h» si falta menos de 3 h | — |
-| Botón principal (hoy) | Hecho | **Dada** · label «Marcar como dada: Losartán, María Elena» | — |
+| Botón principal (hoy) | Hecho | **Marcar como dada** · label «Marcar como dada: Losartán, María Elena» | En el Calendario el botón dice la acción, no el estado: un «✓ Dada» verde se leía como ya dada. Ya marcada, se ve un sello «✓ Dada 08:12 · Mónica» (`SelloMarca`) que cae animado |
 | Botón secundario (hoy) | Más tarde | **Pasar a las 21:30** (hora calculada, nunca después de 23:59) | DOS-01. Si no hay hora posible: no se ofrece |
 | Fila de días anteriores | Hecho / Más tarde | **¿Se la dieron?** → **Sí, se la dieron** · **No se dio** | DOS-03. «Sí» pregunta la hora con la original preelegida: «¿A qué hora, más o menos?» |
 | Toast al marcar | Listo, lo marcaste como hecho | **Losartán de María Elena: dada a las 08:00** · **Deshacer** (8 s) | DOS-02 |
