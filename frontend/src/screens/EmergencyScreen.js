@@ -25,6 +25,7 @@ import { mostrarToast } from '../components/ToastHost';
 import { formatearTelefono, enlaceWhatsApp, digitosTelefono } from '../utils/displayFormat';
 import { layout } from '../theme/spacing';
 import PressScale from '../components/PressScale';
+import IconoEditar from '../components/IconoEditar';
 import PrimaryButton from '../components/PrimaryButton';
 import FormField from '../components/FormField';
 import ErrorBanner from '../components/ErrorBanner';
@@ -287,7 +288,7 @@ export default function EmergencyScreen({ navigation, route }) {
                 <Text style={estilos.botonCabTexto}>Compartir</Text>
               </PressScale>
               <PressScale contentStyle={estilos.botonCab} onPress={() => setEditando(true)} accessibilityLabel="Editar ficha">
-                <IconoDeco name="pencil-outline" size={20} color={TINTA} />
+                <IconoEditar size={22} />
                 <Text style={estilos.botonCabTexto}>Editar ficha</Text>
               </PressScale>
             </View>
@@ -560,7 +561,7 @@ function Contacto({ contacto: c, prioridad, escritorio, llamarProps, editando, o
             </PressScale>
           )}
           <PressScale contentStyle={estilos.edicionBoton} onPress={onEditar} accessibilityLabel={`Editar contacto ${c.nombre}`}>
-            <IconoDeco name="pencil-outline" size={18} color={TINTA} />
+            <IconoEditar size={20} />
             <Text style={estilos.edicionTexto}>Editar</Text>
           </PressScale>
           <PressScale contentStyle={estilos.edicionBoton} onPress={onQuitar} disabled={ocupado} accessibilityLabel={`Quitar a ${c.nombre} de la ficha`}>

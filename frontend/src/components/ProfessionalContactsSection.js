@@ -6,6 +6,7 @@ import { colors, radii, cardBase } from '../theme/colors';
 import { poppinsWeight } from '../theme/typography';
 import api, { getList } from '../api/client';
 import PressScale from './PressScale';
+import IconoEditar from './IconoEditar';
 import ErrorBanner from './ErrorBanner';
 import InlineError from './InlineError';
 import Ilustracion from './Ilustracion';
@@ -186,7 +187,7 @@ export default function ProfessionalContactsSection({ parentType, parentId, nomb
                         onPress={() => abrirEditar(item)}
                         accessibilityLabel={`Editar ${item.nombre}`}
                       >
-                        <Ionicons name="pencil-outline" size={20} color={colors.iconWarm} />
+                        <IconoEditar size={24} />
                       </PressScale>
                       <PressScale
                         contentStyle={styles.actionBtn}

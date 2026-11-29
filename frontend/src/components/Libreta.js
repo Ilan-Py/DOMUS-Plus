@@ -3,6 +3,7 @@ import { View, Text, Image, TextInput, ScrollView, StyleSheet, Platform, useWind
 import Svg, { Path, Rect, Circle, G, Polyline } from 'react-native-svg';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import PressScale from './PressScale';
+import IconoEditar from './IconoEditar';
 import Ilustracion from './Ilustracion';
 import { API_URL } from '../config/env';
 import { parseApiDate } from '../utils/displayFormat';
@@ -157,7 +158,7 @@ export function StickerVacuna({ vacuna, onEditar, children, giro = 0 }) {
           <MaterialCommunityIcons name="needle" size={20} color="#6E4A0E" />
           <Text style={estilos.stickerNombre} numberOfLines={2}>{vacuna.nombre}</Text>
           <PressScale contentStyle={estilos.iconoBtn} onPress={onEditar} accessibilityLabel={`Editar vacuna ${vacuna.nombre}`}>
-            <Ionicons name="pencil-outline" size={18} color={color.texto} />
+            <IconoEditar size={24} />
           </PressScale>
         </View>
         <Text style={estilos.stickerFechas}>

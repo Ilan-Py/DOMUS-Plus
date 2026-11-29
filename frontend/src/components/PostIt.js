@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, StyleSheet, Animated, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import PressScale from './PressScale';
+import IconoEditar from './IconoEditar';
 import useReducedMotion from '../hooks/useReducedMotion';
 import { MANUSCRITA } from '../theme/typography';
 import { color, espacio, radio, tactil } from '../theme/tokens';
@@ -109,7 +110,7 @@ export default function PostIt({ texto, onGuardar, nombre, tono = 'mostaza', gir
             <Text style={estilos.texto} numberOfLines={abierto ? undefined : MAX_LINEAS}>{texto}</Text>
           </PressScale>
           <PressScale contentStyle={estilos.lapiz} onPress={() => { setBorrador(texto); setEditando(true); }} accessibilityLabel="Editar la nota">
-            <Ionicons name="pencil" size={16} color="#7A5112" />
+            <IconoEditar size={22} />
           </PressScale>
         </>
       )}
@@ -144,7 +145,8 @@ const estilos = StyleSheet.create({
     transform: [{ rotate: '-4deg' }],
     borderRadius: 2,
   },
-  texto: { fontFamily: MANUSCRITA, fontSize: 24, lineHeight: 28, color: '#3B3022' },
+  // paddingRight: que la nota no pase por debajo del lápiz (que está fijo abajo a la derecha).
+  texto: { fontFamily: MANUSCRITA, fontSize: 24, lineHeight: 28, color: '#3B3022', paddingRight: espacio[8] },
   lapiz: { position: 'absolute', right: 4, bottom: 4, width: tactil.minimo, height: tactil.minimo, alignItems: 'center', justifyContent: 'center' },
   editor: { gap: espacio[2] },
   input: { fontFamily: MANUSCRITA, fontSize: 22, lineHeight: 26, color: '#3B3022', minHeight: 80, textAlignVertical: 'top', ...Platform.select({ web: { outlineStyle: 'none' }, default: {} }) },

@@ -11,6 +11,7 @@ import { useFamily } from '../context/FamilyContext';
 import ErrorBanner from '../components/ErrorBanner';
 import InlineError from '../components/InlineError';
 import PressScale from '../components/PressScale';
+import IconoEditar from '../components/IconoEditar';
 import PrimaryButton from '../components/PrimaryButton';
 import Skeleton from '../components/Skeleton';
 import PaperCard from '../components/PaperCard';
@@ -81,7 +82,7 @@ function TreatmentRow({ item, onEdit, disabled }) {
           <Text style={[styles.statusBadgeText, !activo && styles.statusBadgeTextInactive]}>{activo ? 'En curso' : 'Terminado'}</Text>
         </View>
         <PressScale contentStyle={styles.recordEditBtn} onPress={onEdit} disabled={disabled} accessibilityLabel={`Editar tratamiento ${item.medicacion}`}>
-          <Ionicons name="pencil-outline" size={20} color={colors.iconWarm} />
+          <IconoEditar size={22} />
         </PressScale>
       </View>
       <Text style={styles.recordMeta}>{item.descripcion}</Text>
@@ -333,7 +334,7 @@ export default function ProfileDetailScreen({ navigation, route }) {
           </View>
           <View style={styles.acciones}>
             <PressScale contentStyle={styles.headerAction} onPress={handleEditar} disabled={deleting} accessibilityLabel={`Editar los datos de ${corto}`}>
-              <Ionicons name="pencil-outline" size={18} color={colors.ink} />
+              <IconoEditar size={22} />
               <Text style={styles.headerActionText}>Editar</Text>
             </PressScale>
             <PressScale contentStyle={[styles.headerAction, styles.masBtn]} onPress={masAcciones} disabled={deleting} accessibilityLabel={`Más acciones sobre ${corto}`}>

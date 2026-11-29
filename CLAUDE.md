@@ -184,7 +184,8 @@ return res.status(200).json({ codigo: 200, estado: 'ok', datos: resultado });
   `espacio`, `radio`, `tactil`, `tipoEvento`, `estadoDosis`). Componentes: `PaperBanner`, `StatChip`, `EventItem`,
   `EmptySlot`, `AddMenu` (el único «Agregar» de la app), `Ilustracion`, `MemberCard`/`PetCard`, `TexturaPapel` (fibra
   de cartulina: tile PNG de 19 KB generado con `node scripts/generar-textura-papel.js`; sólo en superficies
-  decorativas, hoy en `PaperBanner`); catálogo vivo en
+  decorativas, hoy en `PaperBanner`), `IconoEditar` (lápiz SVG de papel recortado: el ícono de todo botón «Editar»,
+  nunca `pencil-outline`); catálogo vivo en
   `http://localhost:8081/styleguide` y reglas en `docs/ux/04-design-system.md`. Sin degradados, vidrio ni blur;
   sombras de papel (corridas, `shadowRadius: 0`).
 - **Textos:** voz y vocabulario en `docs/ux/05-copy.md` (dosis «dada / no se dio / sin marcar», «persona con acceso»
