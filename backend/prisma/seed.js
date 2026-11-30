@@ -357,11 +357,11 @@ async function main() {
   const alfio = await integrante(grupoArgento.id, {
     nombre: 'Alfio', apellido: 'Argento', fechaNacimiento: '2017-02-21',
     tipoSangre: 'O-', alergias: 'Maní, Picadura de abeja',
-    notasEmergencia: 'Lleva un autoinyector de adrenalina en la mochila.',
+    notasEmergencia: 'Lleva un autoinyector de adrenalina en la mochila.', fotoUrl: '/fotos/coqui.webp',
     observaciones: 'Asma leve. Usa aerosol en invierno.'
   });
   const mariaElena = await integrante(grupoArgento.id, {
-    nombre: 'María Elena', apellido: 'Argento', fechaNacimiento: '1947-11-05', fotoUrl: '/fotos/coqui.webp',
+    nombre: 'María Elena', apellido: 'Argento', fechaNacimiento: '1947-11-05', 
     tipoSangre: 'A+', alergias: 'Penicilina, AINEs',
     notasEmergencia: 'Tiene marcapasos desde 2021. Usa audífono en el oído izquierdo.',
     observaciones: 'Abuela paterna. Vive con la familia.'

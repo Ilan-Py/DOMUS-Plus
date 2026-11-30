@@ -48,7 +48,7 @@ El problema que busca resolver es la falta de organización en el seguimiento de
 Domus-Plus/
 ├── .gitignore
 ├── README.md
-├── docker-compose.yml       # Postgres local + backend, para desarrollo
+├── docker-compose.yml       # Postgres local + backend + pgAdmin, para desarrollo
 ├── .github/
 │   └── workflows/
 │       └── eas-update.yml   # Publica una actualización OTA (EAS Update) en cada push a main
@@ -58,8 +58,8 @@ Domus-Plus/
 │   ├── Dockerfile.dev       # Imagen de desarrollo (usada por docker-compose.yml)
 │   ├── .env.example         # Copiar como .env y completar
 │   ├── prisma/
-│   │   ├── schema.prisma    # Modelos de datos (12 modelos)
-│   │   ├── seed.js          # Datos de prueba (usuarios + familia de demo)
+│   │   ├── schema.prisma    # Modelos de datos
+│   │   ├── seed.js          # Datos de prueba (usuarios del equipo + familias de demo + relleno)
 │   │   └── migrations/      # Historial de migraciones Prisma
 │   └── src/
 │       ├── app.js               # Servidor principal
@@ -75,15 +75,22 @@ Domus-Plus/
 │       │   ├── recordatoriosController.js
 │       │   ├── adjuntoController.js
 │       │   ├── contactoEmergenciaController.js
-│       │   └── profesionalSaludController.js
+│       │   ├── profesionalSaludController.js
+│       │   ├── pesoController.js
+│       │   └── adminController.js
 │       ├── routes/              # Definición de endpoints por módulo
 │       │   ├── auth.routes.js
 │       │   ├── familia.routes.js
 │       │   ├── salud.routes.js
 │       │   ├── recordatorios.routes.js
-│       │   └── adjuntos.routes.js
+│       │   ├── adjuntos.routes.js
+│       │   └── admin.routes.js
 │       └── utils/
-│           └── grupo.js         # Resolución de grupo/membresía compartida
+│           ├── grupo.js         # Resolución de grupo/membresía compartida
+│           ├── validacion.js    # Validación centralizada de campos (tipos, formatos, rangos)
+│           ├── respuestas.js    # Middleware: convierte claves camelCase de Prisma a snake_case
+│           ├── actividad.js     # Registro de auditoría (quién hizo qué y cuándo)
+│           └── errores.js       # Manejo centralizado de errores
 └── frontend/                # React Native (Expo)
     ├── package.json
     ├── App.js                # Entry point, navegación raíz
@@ -92,12 +99,12 @@ Domus-Plus/
     ├── assets/               # Ícono, splash, adaptive-icon e ilustraciones
     └── src/
         ├── api/              # client.js (Axios + interceptors), session.js
-        ├── context/          # AuthContext, FamilyContext
-        ├── theme/            # colors, spacing, typography
-        ├── navigation/       # MainTabs
-        ├── hooks/            # useUnsavedChangesGuard
-        ├── utils/            # confirm, displayFormat, notifications
-        ├── components/       # PrimaryButton, ScreenHeader, SegmentedControl, ...
+        ├── context/          # AuthContext, FamilyContext, PreferenciasContext
+        ├── theme/            # colors, spacing, typography, tokens
+        ├── navigation/       # MainTabs, SideBar
+        ├── hooks/            # useUnsavedChangesGuard, useAvisos, useAlEntrar, ...
+        ├── utils/            # confirm, displayFormat, notifications, formato, ...
+        ├── components/       # PrimaryButton, ScreenHeader, FormField, DatePickerField, RadialFab, ...
         └── screens/
             ├── WelcomeScreen.js
             ├── LoginScreen.js
@@ -109,6 +116,7 @@ Domus-Plus/
             ├── AddVaccineScreen.js
             ├── AddTreatmentScreen.js
             ├── EmergencyScreen.js
+            ├── EmergenciaInicioScreen.js
             ├── CalendarScreen.js
             ├── AddReminderScreen.js
             └── AccountScreen.js
@@ -152,14 +160,11 @@ cd Domus-Plus
 cp backend/.env.example backend/.env
 # Editar backend/.env y completar JWT_SECRET
 
-# 3. Levantar Postgres + backend
+# 3. Levantar Postgres + backend + pgAdmin
 docker compose up -d --build
 ```
 
-`docker-compose.yml` levanta un Postgres 16 local y el backend. En el primer
-arranque, Prisma ejecuta las migraciones automáticamente al iniciar el
-contenedor (`npx prisma migrate deploy` en `backend/Dockerfile.dev`). No hace
-falta correr nada a mano.
+`docker-compose.yml` levanta un Postgres 16 local, el backend y pgAdmin (explorador visual de la base). En el primer arranque, Prisma ejecuta las migraciones automáticamente al iniciar el contenedor (`npx prisma migrate deploy` en `backend/Dockerfile.dev`). No hace falta correr nada a mano.
 
 > **Base creada antes de Prisma:** si tu volumen de Docker tiene tablas creadas
 > con los scripts SQL viejos, el backend no arranca y el log muestra un error de
@@ -179,15 +184,21 @@ Servidor DOMUS+ corriendo en http://localhost:3000
 
 ### Cargar datos de prueba (seed)
 
-Una vez que el backend está corriendo, ejecutar el seed desde dentro del
-contenedor:
+Una vez que el backend está corriendo:
 
 ```bash
 docker compose exec backend npx prisma db seed
 ```
 
-Esto crea tres usuarios con un grupo familiar y datos de demostración listos
-para usar.
+Esto crea todos los usuarios de demo, dos familias completas con datos en todas las secciones, y 24 familias de relleno para que las estadísticas del administrador tengan volumen.
+
+> **Si el seed falla con "Unique constraint"**, los datos ya existen. Limpiar el volumen y volver a empezar:
+> ```bash
+> docker compose down -v
+> docker compose up -d
+> docker compose exec backend npx prisma migrate deploy
+> docker compose exec backend npx prisma db seed
+> ```
 
 ### Levantar el frontend (web)
 
@@ -197,22 +208,44 @@ npm install
 npx expo start --web
 ```
 
-Abrir `http://localhost:8081` en el navegador. La primera carga puede tardar
-30-60 segundos mientras Expo compila el bundle — es normal, las cargas
-siguientes son instantáneas.
+Abrir `http://localhost:8081` en el navegador. La primera carga puede tardar 30-60 segundos mientras Expo compila el bundle — es normal, las cargas siguientes son instantáneas.
 
 > **Dispositivo físico Android:** ejecutar `adb reverse tcp:3000 tcp:3000`
 > antes de abrir la app para que el dispositivo pueda alcanzar el backend en
 > el puerto local.
+
+### Panel del administrador
+
+El panel de administración es una página web servida directamente por el backend:
+
+```
+http://localhost:3000/admin
+```
+
+Ingresar con `admin@domus.test` / `Admin123`. Muestra estadísticas globales (usuarios, grupos, integrantes por categoría, mascotas por especie, adjuntos) y el historial de actividad con filtros.
+
+### pgAdmin (explorador de base de datos)
+
+Incluido en el `docker-compose.yml` para desarrollo y demo:
+
+```
+http://localhost:5050
+```
+
+Login: `admin@domus.com` / `Admin123`
+
+Para conectar al Postgres del proyecto la primera vez:
+1. Click derecho en **Servers** → **Register** → **Server**
+2. Pestaña **General** → Nombre: `DOMUS+`
+3. Pestaña **Connection** → Host: `db` · Port: `5432` · Database: `domus_db` · Username: `postgres` · Password: (vacío)
+4. **Save**
 
 ---
 
 ## Usuarios de prueba (demo)
 
 Después de ejecutar `npx prisma db seed`, los siguientes usuarios están
-disponibles para hacer demostraciones:
-
-La contraseña de todos es `Admin123`.
+disponibles. La contraseña de todos es `Admin123`.
 
 | Usuario | Email | Para qué |
 |---|---|---|
@@ -222,12 +255,11 @@ La contraseña de todos es `Admin123`.
 | Pablo Herrera | `pablo@domus.test` | Dueño de la Familia Herrera |
 | Valeria Herrera | `valeria@domus.test` | Miembro de la Familia Herrera |
 | Ilan, Agustina, Alan | `ilan@` / `agus@` / `alan@domus.test` | Una familia cada uno, con datos mínimos |
-| Admin DOMUS | `admin@domus.test` | Administrador del sistema (sin familia): registro de actividad y estadísticas |
+| Admin DOMUS | `admin@domus.test` | Administrador del sistema: registro de actividad y estadísticas globales |
 
-Además hay 24 familias de relleno (`*@relleno.domus.test`) con integrantes, mascotas y 90 días de
-actividad, sólo para que las estadísticas del administrador tengan volumen.
+Además hay 24 familias de relleno (`*@relleno.domus.test`) con integrantes, mascotas y 90 días de actividad, para que las estadísticas del administrador tengan volumen real.
 
-El detalle de qué trae cargado cada familia está al principio de `backend/prisma/seed.js`.
+El detalle de qué datos trae cargada cada familia está al principio de `backend/prisma/seed.js`.
 
 ---
 
@@ -265,8 +297,7 @@ días de las estadísticas y las fechas que arma con hora local.
 
 - **EAS Build** genera un APK instalable directamente en el dispositivo
   (perfiles `preview` y `production` en `frontend/eas.json`, ambos con
-  `buildType: apk` — no hay publicación en Play Store planeada, así que no
-  se usa el formato AAB). Requiere una cuenta de Expo:
+  `buildType: apk`). Requiere una cuenta de Expo:
   ```bash
   cd frontend
   eas build --platform android --profile preview
@@ -274,25 +305,17 @@ días de las estadísticas y las fechas que arma con hora local.
   El comando devuelve un link de descarga directa del `.apk`.
 
 - **EAS Update** publica cambios de sólo JS/assets a los dispositivos que
-  ya tienen la app instalada, sin necesidad de un nuevo APK (un cambio
-  nativo — librería nueva, permiso de Android, ícono — sí requiere un build
-  nuevo):
+  ya tienen la app instalada, sin necesidad de un nuevo APK:
   ```bash
-  eas update --channel preview --message "..."      # a los builds preview
-  eas update --channel production --message "..."   # a los builds production
+  eas update --channel preview --message "..."
+  eas update --channel production --message "..."
   ```
-  El canal (`channel`) de cada build lo define el perfil de `eas.json` con
-  el que se compiló.
 
 - **`.github/workflows/eas-update.yml`** automatiza esto: cada push a
   `main` que toque `frontend/**` publica una actualización al canal
   `production`. También se puede disparar a mano desde la pestaña
-  **Actions** de GitHub (`workflow_dispatch`), eligiendo el canal
-  (`production`/`preview`/`development`) — útil para probar cambios contra
-  un APK `preview` ya instalado sin esperar un build nuevo. Necesita el
-  secret `EXPO_TOKEN` configurado en el repositorio (Settings → Secrets and
-  variables → Actions), generado desde expo.dev (Account Settings → Access
-  Tokens).
+  **Actions** de GitHub eligiendo el canal. Necesita el secret `EXPO_TOKEN`
+  configurado en el repositorio (Settings → Secrets and variables → Actions).
 
 ---
 
@@ -365,7 +388,7 @@ días de las estadísticas y las fechas que arma con hora local.
 | GET | `/api/adjuntos` | Listar adjuntos de un perfil o registro de salud |
 | DELETE | `/api/adjuntos/:id` | Eliminar adjunto |
 
-### Administrador (requieren token JWT de una cuenta con rol `admin`)
+### Administrador (requieren token JWT con rol `admin`)
 | Método | Ruta | Descripción |
 |---|---|---|
 | GET | `/api/admin/estadisticas?dias=7` | Estadísticas globales: usuarios, grupos, integrantes por categoría, mascotas por especie, adjuntos y actividad del período (1 a 90 días) |
@@ -374,10 +397,6 @@ días de las estadísticas y las fechas que arma con hora local.
 
 **Pruebas de la API:** `docs/DOMUS+ API.postman_collection.json` corre todos los endpoints de arriba a
 abajo contra el seed, y `docs/CASOS_DE_PRUEBA_API.md` lista qué verificar y los casos negativos.
-
-El panel del administrador está en **`http://localhost:3000/admin`** (ingresar con
-`admin@domus.test`). Es una página simple servida por el backend que usa estos
-endpoints; se va a reemplazar en el revamp del front.
 
 **Registro de actividad.** Cada login y cada alta, modificación o baja que sale
 bien queda registrado con la cuenta, la acción, el tipo de dato, su id y la fecha.
@@ -402,14 +421,12 @@ los formularios). Los registros se borran solos a los 180 días
 
 ## Frontend (React Native / Expo)
 
-Conversión del mockup navegable (`docs/DOMUS+ Mockup.html`) a pantallas reales, ya conectadas al backend real (Render + Supabase) — sin datos mock.
-
 | Pantalla | Estado |
 |---|---|
 | Bienvenida | ✅ Implementada |
 | Login | ✅ Implementada |
 | Registro | ✅ Implementada |
-| Crear grupo familiar | ✅ Implementada |
+| Crear / unirse a grupo familiar | ✅ Implementada |
 | Familia · Lista | ✅ Implementada |
 | Agregar / editar integrante o mascota | ✅ Implementada |
 | Perfil de integrante (vacunas, tratamientos, historial, adjuntos) | ✅ Implementada |
@@ -420,6 +437,7 @@ Conversión del mockup navegable (`docs/DOMUS+ Mockup.html`) a pantallas reales,
 | Calendario | ✅ Implementada |
 | Agregar / editar recordatorio | ✅ Implementada |
 | Mi cuenta (perfil, grupo, miembros, contraseña, cerrar sesión) | ✅ Implementada |
+| Pantalla de emergencia (ficha rápida) | ✅ Implementada |
 
 ---
 
@@ -428,5 +446,7 @@ Conversión del mockup navegable (`docs/DOMUS+ Mockup.html`) a pantallas reales,
 - Documento fundacional del proyecto (Etapa 2)
 - Casos de uso especificados: CU1 a CU11
 - Mockup navegable de la aplicación
+- Colección Postman con todos los endpoints
+- Casos de prueba de la API
 
 Disponibles en la carpeta `/docs` del proyecto o en las páginas del proyecto en Jira.
